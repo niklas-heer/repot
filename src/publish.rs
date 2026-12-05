@@ -419,7 +419,8 @@ fn create(path: &Path, target: &Target, snapshot: &Snapshot, options: &Options) 
 fn push(path: &Path, snapshot: &Snapshot, options: &Options) -> Result<()> {
     let reference = format!("refs/heads/{}", snapshot.branch);
     let refspec = format!("{}:{reference}", snapshot.head);
-    git_required(
+    let output = call(
+        "git",
         path,
         options,
         &[
@@ -433,11 +434,14 @@ fn push(path: &Path, snapshot: &Snapshot, options: &Options) -> Result<()> {
             "origin",
             &refspec,
         ],
-    )
-    .map_err(|_| {
-        "push failed; checkout and origin retained; inspect the remote then rerun with --resume"
-            .to_owned()
-    })?;
+    )?;
+    if !output.success {
+        return Err(output
+            .failure(
+                "push failed; checkout and origin retained; inspect the remote then rerun with --resume",
+            )
+            .into());
+    }
     let remote = git_required(
         path,
         options,
@@ -463,7 +467,9 @@ fn call(program: &str, path: &Path, options: &Options, args: &[&str]) -> Result<
 fn git_required(path: &Path, options: &Options, args: &[&str]) -> Result<String> {
     let output = call("git", path, options, args)?;
     if !output.success {
-        return Err("Git publication check failed; inspect the checkout with git".into());
+        return Err(output
+            .failure("Git publication check failed; inspect the checkout with git")
+            .into());
     }
     Ok(output
         .stdout

@@ -223,10 +223,14 @@ Host github.com
 
 repot never prompts for credentials. Git commands that can reach a remote run
 without a controlling terminal, so SSH cannot stop to ask for a passphrase, a
-password or a new host key; the repository fails at once and the report says that
-authentication failed. Load your key with `ssh-add`, or run `git fetch` in that
-checkout once to accept the host. Your SSH configuration, `core.sshCommand`,
-`GIT_SSH_COMMAND` and `SSH_ASKPASS` apply as usual.
+password or a new host key; the repository fails at once and the report says
+whether SSH host-key verification or authentication failed. Load your key with
+`ssh-add`, or run `ssh -T` (or `git fetch`) once to accept the host in
+`~/.ssh/known_hosts`. Your SSH configuration, `core.sshCommand`,
+`GIT_SSH_COMMAND` and `SSH_ASKPASS` apply as usual. When a remote operation
+takes more than a few seconds (for example while waiting on a desktop SSH agent
+such as 1Password), the spinner notes the wait and a timeout reminds you to
+check your network or any pending agent or credential prompt.
 
 Ctrl+C stops running Git and helper processes, prints `operation cancelled` and
 exits with code 130. `status` and `sync` then print no partial report;

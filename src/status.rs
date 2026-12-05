@@ -1026,7 +1026,13 @@ pub fn inspect(
                 return Err(process::CANCELLED.into());
             }
             report.state = "fetch-failed".into();
-            report.fail(fetched.map_or(FETCH_FAILED, |output| output.failure(FETCH_FAILED)));
+            match fetched {
+                Ok(output) => report.fail(output.failure(FETCH_FAILED)),
+                Err(error) if error == process::REMOTE_TIMEOUT => {
+                    report.fail(process::REMOTE_TIMEOUT);
+                }
+                Err(_) => report.fail(FETCH_FAILED),
+            }
             return Ok(report);
         }
         // The ahead/behind counts must describe the refs the fetch just wrote.

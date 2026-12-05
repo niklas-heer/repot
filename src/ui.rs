@@ -262,6 +262,7 @@ const FRAMES: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "�
 struct ProgressState {
     label: Mutex<String>,
     current: Mutex<String>,
+    activity: Mutex<Instant>,
     done: AtomicUsize,
     total: AtomicUsize,
     stop: AtomicBool,
@@ -289,6 +290,7 @@ impl Progress {
         let state = Arc::new(ProgressState {
             label: Mutex::new(label.to_owned()),
             current: Mutex::new(String::new()),
+            activity: Mutex::new(Instant::now()),
             done: AtomicUsize::new(0),
             total: AtomicUsize::new(total),
             stop: AtomicBool::new(false),
@@ -304,6 +306,10 @@ impl Progress {
     pub fn phase(&self, label: &str, total: usize) {
         if let Some(state) = &self.state {
             label.clone_into(&mut state.label.lock().unwrap_or_else(PoisonError::into_inner));
+            *state
+                .activity
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Instant::now();
             state.done.store(0, Ordering::Relaxed);
             state.total.store(total, Ordering::Relaxed);
         }
@@ -311,13 +317,24 @@ impl Progress {
 
     pub fn working_on(&self, item: &str) {
         if let Some(state) = &self.state {
-            item.clone_into(&mut state.current.lock().unwrap_or_else(PoisonError::into_inner));
+            let mut current = state.current.lock().unwrap_or_else(PoisonError::into_inner);
+            if current.as_str() != item {
+                item.clone_into(&mut current);
+                *state
+                    .activity
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = Instant::now();
+            }
         }
     }
 
     pub fn advance(&self) {
         if let Some(state) = &self.state {
             state.done.fetch_add(1, Ordering::Relaxed);
+            *state
+                .activity
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Instant::now();
         }
     }
 }
@@ -331,6 +348,27 @@ impl Drop for Progress {
             let _ = thread.join();
         }
     }
+}
+
+const SLOW_WAIT: Duration = Duration::from_secs(5);
+
+fn progress_suffix(label: &str, elapsed: Duration, room: usize) -> Option<String> {
+    if elapsed < SLOW_WAIT {
+        return None;
+    }
+    let seconds = elapsed.as_secs();
+    let remote = matches!(
+        label,
+        "Cloning" | "Fetching" | "Syncing" | "Restoring" | "Asking GitHub"
+    );
+    if remote {
+        let detailed = format!(" ({seconds}s · waiting on remote or auth prompt)");
+        if width(&detailed).saturating_add(16) <= room {
+            return Some(detailed);
+        }
+    }
+    let compact = format!(" ({seconds}s)");
+    (width(&compact).saturating_add(8) <= room).then_some(compact)
 }
 
 fn spin(state: &ProgressState) {
@@ -355,6 +393,11 @@ fn spin(state: &ProgressState) {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
+        let idle = state
+            .activity
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .elapsed();
         let counter = format!(
             "{}/{}",
             state.done.load(Ordering::Relaxed),
@@ -365,14 +408,16 @@ fn spin(state: &ProgressState) {
                 .saturating_add(width(&counter))
                 .saturating_add(6),
         );
-        let current = truncate(&current, room);
-        let plain = format!("{symbol} {label} {counter}  {current}");
+        let suffix = progress_suffix(&label, idle, room).unwrap_or_default();
+        let current = truncate(&current, room.saturating_sub(width(&suffix)));
+        let plain = format!("{symbol} {label} {counter}  {current}{suffix}");
         let line = format!(
-            "{} {} {}  {}",
+            "{} {} {}  {}{}",
             paint.paint(GOOD, symbol),
             label,
             paint.paint(BOLD, &counter),
-            paint.paint(DIM, &current)
+            paint.paint(DIM, &current),
+            paint.paint(DIM, &suffix)
         );
         let clear = " ".repeat(drawn.saturating_sub(width(&plain)));
         drawn = width(&plain);
@@ -389,8 +434,9 @@ fn spin(state: &ProgressState) {
 
 #[cfg(test)]
 mod tests {
-    use super::natural_cmp;
+    use super::{natural_cmp, progress_suffix};
     use std::cmp::Ordering;
+    use std::time::Duration;
 
     #[test]
     fn numbers_sort_by_value_and_letters_ignore_case() {
@@ -407,5 +453,22 @@ mod tests {
         assert_eq!(natural_cmp("a/b", "a/b"), Ordering::Equal);
         assert_eq!(natural_cmp("x1", "X2"), Ordering::Less);
         assert_eq!(natural_cmp("Repo2", "repo2"), Ordering::Less);
+    }
+
+    #[test]
+    fn slow_remote_progress_adds_wait_hint_when_it_fits() {
+        assert_eq!(progress_suffix("Cloning", Duration::from_secs(4), 80), None);
+        assert_eq!(
+            progress_suffix("Cloning", Duration::from_secs(6), 80).as_deref(),
+            Some(" (6s · waiting on remote or auth prompt)")
+        );
+        assert_eq!(
+            progress_suffix("Cloning", Duration::from_secs(6), 30).as_deref(),
+            Some(" (6s)")
+        );
+        assert_eq!(
+            progress_suffix("Inspecting", Duration::from_secs(6), 80).as_deref(),
+            Some(" (6s)")
+        );
     }
 }

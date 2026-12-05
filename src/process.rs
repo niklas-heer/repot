@@ -14,8 +14,13 @@ use std::time::{Duration, Instant};
 pub const CANCELLED: &str = "operation cancelled";
 /// Exit code after Ctrl-C, as shells report a command ended by SIGINT.
 pub const INTERRUPTED_EXIT: u8 = 130;
-/// Shown instead of a generic failure when a remote asked for input repot cannot give.
-pub const AUTHENTICATION: &str = "authentication failed and repot never prompts; check ssh-agent, known_hosts or your Git credential helper, then retry";
+/// Shown instead of a generic failure when SSH rejected an unknown or changed host key.
+pub const HOST_KEY: &str = "SSH host key verification failed and repot never prompts; verify the host in ~/.ssh/known_hosts (for example with ssh -T) and retry";
+/// Shown instead of a generic failure when a remote asked for credentials repot cannot give.
+pub const AUTHENTICATION: &str = "authentication failed and repot never prompts; check ssh-agent or your Git credential helper, then retry";
+/// Shown when a remote Git command hits the timeout, which often means a slow network or a waiting SSH agent or credential prompt.
+pub const REMOTE_TIMEOUT: &str =
+    "git timed out; check your network or any waiting SSH agent or credential prompt, then retry";
 
 #[derive(Default)]
 struct Signals {
@@ -119,9 +124,15 @@ fn this_executable() -> std::io::Result<PathBuf> {
     std::env::current_exe()
 }
 
-/// Whether Git or SSH diagnostics say that credentials or a host key were
-/// missing. The text itself is never shown or kept.
-fn authentication_failed(mut diagnostics: File) -> bool {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RemoteFailure {
+    HostKey,
+    Authentication,
+}
+
+/// Classify Git or SSH diagnostics for missing host keys or credentials.
+/// The text itself is never shown or kept.
+fn classify_remote_failure(mut diagnostics: File) -> Option<RemoteFailure> {
     let mut bytes = Vec::new();
     if diagnostics.seek(SeekFrom::Start(0)).is_err()
         || diagnostics
@@ -129,15 +140,23 @@ fn authentication_failed(mut diagnostics: File) -> bool {
             .read_to_end(&mut bytes)
             .is_err()
     {
-        return false;
+        return None;
     }
     let text = String::from_utf8_lossy(&bytes);
-    [
+    if [
+        "Host key verification failed",
+        "REMOTE HOST IDENTIFICATION HAS CHANGED",
+    ]
+    .iter()
+    .any(|message| text.contains(message))
+    {
+        return Some(RemoteFailure::HostKey);
+    }
+    if [
         // SSH
         "Permission denied (",
         "Permission denied, please try again",
         "Too many authentication failures",
-        "Host key verification failed",
         // Git over HTTPS
         "terminal prompts disabled",
         "could not read Username",
@@ -146,24 +165,36 @@ fn authentication_failed(mut diagnostics: File) -> bool {
     ]
     .iter()
     .any(|message| text.contains(message))
+    {
+        return Some(RemoteFailure::Authentication);
+    }
+    None
 }
 
 pub struct Output {
     pub success: bool,
     pub code: Option<i32>,
     pub stdout: String,
-    /// The command contacted a remote and failed for lack of authentication.
-    pub authentication_failed: bool,
+    /// Classified failure when a remote Git command could not verify a host key or authenticate.
+    remote_failure: Option<RemoteFailure>,
 }
 
 impl Output {
-    /// The message for a failed command, preferring the authentication hint.
+    /// The message for a failed command, preferring a classified remote failure hint.
     pub const fn failure(&self, otherwise: &'static str) -> &'static str {
-        if self.authentication_failed {
-            AUTHENTICATION
-        } else {
-            otherwise
+        match self.remote_failure {
+            Some(RemoteFailure::HostKey) => HOST_KEY,
+            Some(RemoteFailure::Authentication) => AUTHENTICATION,
+            None => otherwise,
         }
+    }
+}
+
+fn timeout_error(program: &str, detach: bool) -> String {
+    if detach {
+        REMOTE_TIMEOUT.to_owned()
+    } else {
+        format!("{program} timed out")
     }
 }
 
@@ -294,7 +325,7 @@ pub fn run(program: &str, args: &[&OsStr], path: &Path, timeout: Duration) -> Re
         let remaining = timeout.saturating_sub(started.elapsed());
         if remaining.is_zero() {
             terminate(&mut child);
-            return Err(format!("{program} timed out"));
+            return Err(timeout_error(program, detach));
         }
         match receiver.recv_timeout(remaining.min(Duration::from_millis(50))) {
             Ok(text) => break text,
@@ -322,7 +353,7 @@ pub fn run(program: &str, args: &[&OsStr], path: &Path, timeout: Duration) -> Re
         }
         if started.elapsed() >= timeout {
             terminate(&mut child);
-            return Err(format!("{program} timed out"));
+            return Err(timeout_error(program, detach));
         }
         std::thread::sleep(Duration::from_millis(1));
     };
@@ -330,7 +361,10 @@ pub fn run(program: &str, args: &[&OsStr], path: &Path, timeout: Duration) -> Re
         success: status.success(),
         code: status.code(),
         stdout: text,
-        authentication_failed: !status.success() && diagnostics.is_some_and(authentication_failed),
+        remote_failure: (!status.success())
+            .then_some(diagnostics)
+            .flatten()
+            .and_then(classify_remote_failure),
     })
     .map_err(|_| format!("{program} returned unreadable output"))
 }

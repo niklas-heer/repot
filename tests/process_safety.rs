@@ -144,11 +144,18 @@ mod tests {
     /// is one, and otherwise gives up the way OpenSSH does.
     const LOCKED_KEY_SSH: &str = "#!/bin/sh\nif (: </dev/tty) 2>/dev/null; then\n  printf 'Enter passphrase: ' >/dev/tty\n  read -r answer </dev/tty\nfi\necho 'git@example.invalid: Permission denied (publickey).' >&2\nexit 255\n";
 
-    fn locked_key_ssh(fixture: &Fixture) -> PathBuf {
-        let ssh = fixture.directory.path().join("locked-key-ssh");
-        fs::write(&ssh, LOCKED_KEY_SSH).expect("SSH stand-in");
+    /// Stands in for SSH rejecting an unknown host key when there is no terminal.
+    const UNKNOWN_HOST_SSH: &str = "#!/bin/sh\nif (: </dev/tty) 2>/dev/null; then\n  printf 'Are you sure you want to continue connecting? ' >/dev/tty\n  read -r answer </dev/tty\nfi\necho 'Host key verification failed.' >&2\nexit 255\n";
+
+    fn ssh_standin(fixture: &Fixture, name: &str, body: &str) -> PathBuf {
+        let ssh = fixture.directory.path().join(name);
+        fs::write(&ssh, body).expect("SSH stand-in");
         fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).expect("executable stand-in");
         ssh
+    }
+
+    fn locked_key_ssh(fixture: &Fixture) -> PathBuf {
+        ssh_standin(fixture, "locked-key-ssh", LOCKED_KEY_SSH)
     }
 
     #[test]
@@ -229,6 +236,62 @@ mod tests {
     }
 
     #[test]
+    fn unknown_ssh_host_key_fails_fast_and_names_known_hosts() {
+        let fixture = Fixture::new();
+        let ssh = ssh_standin(&fixture, "unknown-host-ssh", UNKNOWN_HOST_SSH);
+        let output = fixture
+            .command(Path::new(env!("CARGO_BIN_EXE_repot")))
+            .args(["clone", "ssh://git@example.invalid/team/other.git"])
+            .env("GIT_SSH_COMMAND", &ssh)
+            .env("GIT_SSH_VARIANT", "ssh")
+            .output()
+            .expect("repot runs");
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{errors}");
+        assert!(
+            errors.contains("SSH host key verification failed"),
+            "{errors}"
+        );
+        assert!(errors.contains("~/.ssh/known_hosts"), "{errors}");
+        assert!(
+            !errors.contains("Host key verification failed."),
+            "{errors}"
+        );
+        assert!(
+            !fixture
+                .directory
+                .path()
+                .join("ghq/example.invalid")
+                .exists()
+        );
+    }
+
+    #[test]
+    fn remote_clone_timeout_mentions_waiting_ssh_agent_or_credential_prompt() {
+        let fixture = Fixture::new();
+        let ssh = ssh_standin(&fixture, "stalling-agent-ssh", "#!/bin/sh\nsleep 30\n");
+        let output = fixture
+            .command(Path::new(env!("CARGO_BIN_EXE_repot")))
+            .args([
+                "clone",
+                "--timeout",
+                "1",
+                "ssh://git@example.invalid/team/other.git",
+            ])
+            .env("GIT_SSH_COMMAND", &ssh)
+            .env("GIT_SSH_VARIANT", "ssh")
+            .output()
+            .expect("repot runs");
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{errors}");
+        assert!(errors.contains("git timed out"), "{errors}");
+        assert!(
+            errors.contains("SSH agent or credential prompt"),
+            "{errors}"
+        );
+    }
+
+    #[test]
     fn fetch_timeout_terminates_a_descendant_holding_the_output_pipe() {
         let fixture = Fixture::new();
         let started = Instant::now();
@@ -242,6 +305,12 @@ mod tests {
         let rows: serde_json::Value = serde_json::from_slice(&output.stdout).expect("status JSON");
         assert_eq!(rows[0]["state"], "fetch-failed");
         assert_eq!(rows[0]["action"], "review");
+        assert!(
+            rows[0]["reason"]
+                .as_str()
+                .is_some_and(|reason| reason.contains("SSH agent or credential prompt")),
+            "{rows}"
+        );
         let pid = fs::read_to_string(fixture.directory.path().join("child-pid"))
             .expect("spawned child ID");
         let status = Command::new("ps")
