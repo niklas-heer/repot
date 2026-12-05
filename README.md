@@ -80,10 +80,10 @@ key fingerprint verification.
 ### Nix
 
 ```sh
-nix profile install github:niklas-heer/repot/v0.4.0
+nix profile install github:niklas-heer/repot/v0.4.1
 ```
 
-Prefer a binary or a source build? See the [release downloads](https://github.com/niklas-heer/repot/releases/tag/v0.4.0)
+Prefer a binary or a source build? See the [release downloads](https://github.com/niklas-heer/repot/releases/tag/v0.4.1)
 and [installation guide](docs/install.md) for platform selection, checksums and Cargo instructions.
 
 ### Enable directory switching
