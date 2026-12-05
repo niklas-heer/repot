@@ -44,7 +44,7 @@ and removing a checkout archives it for recovery. Every mutating command has
 ## Install
 
 Linux and macOS, on x86-64 and ARM64. **Git is required** for repository operations;
-Homebrew and Nix supply it. Install [`gh`](https://cli.github.com/) or
+Homebrew, Nix and the Arch package supply it. Install [`gh`](https://cli.github.com/) or
 [`glab`](https://gitlab.com/gitlab-org/cli) when you want to publish projects.
 
 ### Homebrew
@@ -56,6 +56,26 @@ brew install niklas-heer/tap/repot
 The formula lives in [niklas-heer/homebrew-tap](https://github.com/niklas-heer/homebrew-tap)
 alongside the other tools. Tapped the old `niklas-heer/repot` location? `brew update`
 moves the installation over automatically.
+
+### Arch Linux / Omarchy
+
+Set up the signed [`[nheer]` pacman repository](https://github.com/niklas-heer/arch-repo) once:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/niklas-heer/arch-repo/main/scripts/install-repo.sh
+sudo bash install-repo.sh
+```
+
+Then install repot with the command for your system:
+
+```sh
+omarchy pkg add repot    # Omarchy
+sudo pacman -S repot     # Arch Linux
+```
+
+Packages and the repository database are GPG-signed (`x86_64`). See
+[niklas-heer/arch-repo](https://github.com/niklas-heer/arch-repo) for manual setup and
+key fingerprint verification.
 
 ### Nix
 

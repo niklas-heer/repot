@@ -33,6 +33,27 @@ If you tapped the former `niklas-heer/repot` location, `brew update` migrates th
 installation to the shared tap; afterwards `brew untap niklas-heer/repot` removes
 the old tap.
 
+## Arch Linux / Omarchy
+
+Set up the signed [`[nheer]` pacman repository](https://github.com/niklas-heer/arch-repo) once:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/niklas-heer/arch-repo/main/scripts/install-repo.sh
+sudo bash install-repo.sh
+```
+
+Then install repot with the command for your system:
+
+```sh
+omarchy pkg add repot    # Omarchy
+sudo pacman -S repot     # Arch Linux
+```
+
+Packages and the repository database are GPG-signed (`x86_64`). The package also
+installs Git and completions for Bash, Zsh and Fish. See
+[niklas-heer/arch-repo](https://github.com/niklas-heer/arch-repo) for manual setup and
+key fingerprint verification. On ARM64, use another method on this page.
+
 ## Nix
 
 The locked flake builds from source with the pinned Rust toolchain and supplies
