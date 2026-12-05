@@ -152,9 +152,17 @@ impl Config {
     }
 }
 
+/// An XDG base directory variable. The specification says to ignore a value
+/// that is not an absolute path, which includes an empty one.
+pub fn xdg_directory(variable: &str) -> Option<PathBuf> {
+    env::var_os(variable)
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+}
+
 fn default_manifest(home: &Path) -> Result<PathBuf> {
-    let directory = env::var_os("XDG_CONFIG_HOME")
-        .map_or_else(|| home.join(".config"), PathBuf::from)
+    let directory = xdg_directory("XDG_CONFIG_HOME")
+        .unwrap_or_else(|| home.join(".config"))
         .join("repot");
     let mut selected = None;
     for name in ["repos.toml", "repos.kdl", "repos.yaml", "repos.yml"] {

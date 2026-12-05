@@ -302,6 +302,49 @@ mod tests {
     }
 
     #[test]
+    fn empty_or_relative_xdg_directories_fall_back_to_the_home_defaults() {
+        let world = World::new();
+        let extra = world.path("outside");
+        world.init(&extra);
+        let extra = extra.canonicalize().expect("checkout");
+        fs::create_dir_all(world.path(".config/repot")).expect("config directory");
+        fs::write(
+            world.path(".config/repot/repos.toml"),
+            "[[repo]]\nurl = ''\npath = '~/outside'\nrestore = false\n",
+        )
+        .expect("manifest");
+        let work = world.path("work");
+        fs::create_dir(&work).expect("working directory");
+        let log = world.path(".local/state/repot/visits");
+        for value in ["", "relative"] {
+            let repot = |args: &[&str]| {
+                world
+                    .command(env!("CARGO_BIN_EXE_repot"))
+                    .current_dir(&work)
+                    .env("XDG_CONFIG_HOME", value)
+                    .env("XDG_STATE_HOME", value)
+                    .args(args)
+                    .output()
+                    .expect("run repot")
+            };
+            assert_eq!(
+                World::paths(&repot(&["list", "--json"])),
+                std::slice::from_ref(&extra),
+                "{value:?}"
+            );
+            let visit = repot(&["visit", extra.to_str().expect("UTF-8 path")]);
+            assert!(visit.status.success());
+            assert!(log.is_file(), "{value:?}");
+            fs::remove_file(&log).expect("reset visit log");
+            assert_eq!(
+                fs::read_dir(&work).expect("working directory").count(),
+                0,
+                "{value:?} wrote into the working directory"
+            );
+        }
+    }
+
+    #[test]
     fn directory_symlinks_are_not_followed_even_when_cyclic() {
         let world = World::new();
         let root = world.path("ghq");

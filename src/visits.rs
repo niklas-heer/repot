@@ -24,10 +24,12 @@ const KEEP: usize = 4000;
 const COMPACT_AT: u64 = 512 * 1024;
 
 pub fn log_path() -> Option<PathBuf> {
-    env::var_os("XDG_STATE_HOME")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
+    crate::config::xdg_directory("XDG_STATE_HOME")
+        .or_else(|| {
+            env::var_os("HOME")
+                .filter(|value| !value.is_empty())
+                .map(|home| PathBuf::from(home).join(".local/state"))
+        })
         .map(|state| state.join("repot").join("visits"))
 }
 

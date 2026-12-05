@@ -38,7 +38,7 @@ Keep the repositories you want to restore in your dotfiles. TOML, KDL v2 and YAM
 represent the same settings and repository entries.
 
 Default directory: `$XDG_CONFIG_HOME/repot/`, or `~/.config/repot/` when
-`XDG_CONFIG_HOME` is unset.
+`XDG_CONFIG_HOME` is unset, empty or not an absolute path.
 
 | Files present | Selection |
 | --- | --- |
@@ -145,7 +145,8 @@ See the [user guide](guide.md#find-adopt-and-restore) for commands and safety de
 
 repot keeps one file outside the manifest: the visit log that ranks `repot cd`,
 at `$XDG_STATE_HOME/repot/visits` (`~/.local/state/repot/visits` when
-`XDG_STATE_HOME` is unset). It is machine-specific, so keep it out of your
+`XDG_STATE_HOME` is unset, empty or not an absolute path). It is
+machine-specific, so keep it out of your
 dotfiles. See [ranking](guide.md#ranking-where-you-actually-go) for what it
 records and how to turn tracking off.
 
