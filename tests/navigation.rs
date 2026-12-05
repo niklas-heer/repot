@@ -337,11 +337,20 @@ mod tests {
             "https://github.com/owner/sprout\n"
         );
         git(&["switch", "--quiet", "--create", "feature"]);
-        assert!(open(&["open", "sprout", "--web"]).status.success());
-        assert_eq!(
-            fs::read_to_string(&recorded).expect("launched"),
-            "https://github.com/owner/sprout/tree/feature\n"
-        );
+        for url in [
+            "https://token@github.com/owner/sprout.git",
+            "https://github.com/owner/sprout/",
+            "https://github.com/owner/sprout.git/",
+            "git@github.com:owner/sprout/",
+        ] {
+            git(&["remote", "set-url", "origin", url]);
+            assert!(open(&["open", "sprout", "--web"]).status.success(), "{url}");
+            assert_eq!(
+                fs::read_to_string(&recorded).expect("launched"),
+                "https://github.com/owner/sprout/tree/feature\n",
+                "{url}"
+            );
+        }
     }
 
     #[test]

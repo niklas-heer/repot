@@ -408,6 +408,8 @@ pub fn remote_parts(url: &str) -> Result<(String, Vec<String>)> {
     {
         return Err(invalid());
     }
+    // Browsers copy repository addresses with a trailing slash, and Git keeps it.
+    let path = path.trim_end_matches('/');
     let path = path.strip_suffix(".git").unwrap_or(path);
     let components: Vec<String> = path.split('/').map(str::to_owned).collect();
     if components.is_empty()
