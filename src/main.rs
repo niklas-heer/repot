@@ -467,6 +467,9 @@ fn start(
 }
 
 fn main() -> ExitCode {
+    if let Some(code) = process::run_detached_git() {
+        return code;
+    }
     let matches = help::command(Cli::command()).get_matches();
     let cli = match Cli::from_arg_matches(&matches) {
         Ok(cli) => cli,

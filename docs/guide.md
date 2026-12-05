@@ -221,6 +221,13 @@ Host github.com
   ControlPersist 60
 ```
 
+repot never prompts for credentials. Git commands that can reach a remote run
+without a controlling terminal, so SSH cannot stop to ask for a passphrase, a
+password or a new host key; the repository fails at once and the report says that
+authentication failed. Load your key with `ssh-add`, or run `git fetch` in that
+checkout once to accept the host. Your SSH configuration, `core.sshCommand`,
+`GIT_SSH_COMMAND` and `SSH_ASKPASS` apply as usual.
+
 Ctrl+C stops running Git and helper processes, prints `operation cancelled` and
 exits with code 130. `status` and `sync` then print no partial report;
 repositories that `sync` had already updated stay updated.

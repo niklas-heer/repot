@@ -486,8 +486,11 @@ fn restore_one(
         OsStr::new(&url),
         staging.path().as_os_str(),
     ];
-    if !process::run("git", &arguments, parent, timeout)?.success {
-        return Err("clone failed; destination was not created".into());
+    let output = process::run("git", &arguments, parent, timeout)?;
+    if !output.success {
+        return Err(output
+            .failure("clone failed; destination was not created")
+            .into());
     }
     lifecycle::rename_new(staging.path(), target)?;
     Ok(("clone", "missing checkout restored"))

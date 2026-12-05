@@ -66,7 +66,9 @@ impl Template {
         let args: Vec<&std::ffi::OsStr> = args.iter().map(std::ffi::OsString::as_os_str).collect();
         let output = process::run("git", &args, parent, std::time::Duration::from_mins(2))?;
         if !output.success {
-            return Err("cannot clone the template; check the name and your access".into());
+            return Err(output
+                .failure("cannot clone the template; check the name and your access")
+                .into());
         }
         for entry in fs::read_dir(&copy).map_err(|error| format!("read template: {error}"))? {
             let entry = entry.map_err(|error| format!("read template: {error}"))?;

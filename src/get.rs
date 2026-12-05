@@ -456,7 +456,9 @@ fn git_args(path: &Path, args: &[OsString], timeout: u64) -> Result<()> {
     let args: Vec<&OsStr> = args.iter().map(OsString::as_os_str).collect();
     let output = process::run("git", &args, path, Duration::from_secs(timeout))?;
     if !output.success {
-        return Err("Git operation failed; existing repositories preserved".into());
+        return Err(output
+            .failure("Git operation failed; existing repositories preserved")
+            .into());
     }
     Ok(())
 }

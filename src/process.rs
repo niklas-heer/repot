@@ -2,9 +2,10 @@
 
 use crate::Result;
 use std::ffi::OsStr;
-use std::io::Read;
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitCode, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, mpsc};
 use std::time::{Duration, Instant};
@@ -13,6 +14,9 @@ use std::time::{Duration, Instant};
 pub const CANCELLED: &str = "operation cancelled";
 /// Exit code after Ctrl-C, as shells report a command ended by SIGINT.
 pub const INTERRUPTED_EXIT: u8 = 130;
+/// Shown instead of a generic failure when a remote asked for input repot cannot give.
+pub const AUTHENTICATION: &str = "authentication failed and repot never prompts; check ssh-agent, known_hosts or your Git credential helper, then retry";
+
 #[derive(Default)]
 struct Signals {
     cancelled: Arc<AtomicBool>,
@@ -63,13 +67,111 @@ pub fn interrupt_handled() {
     }
 }
 
+/// First argument of the re-executed repot that runs one Git command away from
+/// the caller's terminal.
+const DETACH: &str = "__detached-git";
+
+/// `Some` when this process is that helper. It starts a new session, which has
+/// no controlling terminal, so SSH fails at once instead of waiting for a
+/// passphrase or host-key answer nobody can give, and then becomes Git. Safe
+/// Rust cannot call `setsid` between `fork` and `exec`, hence the extra step.
+pub fn run_detached_git() -> Option<ExitCode> {
+    let mut args = std::env::args_os().skip(1);
+    if args.next()? != DETACH {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        if nix::unistd::setsid().is_err() {
+            return Some(ExitCode::FAILURE);
+        }
+        // Returns only if Git could not be started.
+        let _ = Command::new("git").args(args).exec();
+    }
+    Some(ExitCode::from(127))
+}
+
+/// Git commands that may contact a remote. `switch` and `merge` do so to fetch
+/// missing objects in partial clones.
+fn may_contact_remote(program: &str, args: &[&OsStr]) -> bool {
+    let mut args = args.iter();
+    while let Some(argument) = args.next() {
+        if *argument == "-c" {
+            args.next();
+            continue;
+        }
+        return program == "git"
+            && ["clone", "fetch", "ls-remote", "push", "switch", "merge"]
+                .iter()
+                .any(|name| *argument == *name);
+    }
+    false
+}
+
+/// This program, for re-executing. Linux resolves `/proc/self/exe` even when an
+/// upgrade replaced the file while repot was running.
+fn this_executable() -> std::io::Result<PathBuf> {
+    let linux = Path::new("/proc/self/exe");
+    if cfg!(target_os = "linux") && linux.exists() {
+        return Ok(linux.to_path_buf());
+    }
+    std::env::current_exe()
+}
+
+/// Whether Git or SSH diagnostics say that credentials or a host key were
+/// missing. The text itself is never shown or kept.
+fn authentication_failed(mut diagnostics: File) -> bool {
+    let mut bytes = Vec::new();
+    if diagnostics.seek(SeekFrom::Start(0)).is_err()
+        || diagnostics
+            .take(1024 * 1024)
+            .read_to_end(&mut bytes)
+            .is_err()
+    {
+        return false;
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    [
+        // SSH
+        "Permission denied (",
+        "Permission denied, please try again",
+        "Too many authentication failures",
+        "Host key verification failed",
+        // Git over HTTPS
+        "terminal prompts disabled",
+        "could not read Username",
+        "could not read Password",
+        "Authentication failed for",
+    ]
+    .iter()
+    .any(|message| text.contains(message))
+}
+
 pub struct Output {
     pub success: bool,
     pub code: Option<i32>,
     pub stdout: String,
+    /// The command contacted a remote and failed for lack of authentication.
+    pub authentication_failed: bool,
+}
+
+impl Output {
+    /// The message for a failed command, preferring the authentication hint.
+    pub const fn failure(&self, otherwise: &'static str) -> &'static str {
+        if self.authentication_failed {
+            AUTHENTICATION
+        } else {
+            otherwise
+        }
+    }
 }
 
 fn terminate(child: &mut Child) {
+    // Kill the leader first: a helper that has not yet started its own session
+    // then cannot go on to start anything. Its process group stays addressable
+    // until `wait` reaps it.
+    let _ = child.kill();
     #[cfg(unix)]
     if let Ok(pid) = i32::try_from(child.id()) {
         let _ = nix::sys::signal::killpg(
@@ -77,12 +179,19 @@ fn terminate(child: &mut Child) {
             nix::sys::signal::Signal::SIGKILL,
         );
     }
-    let _ = child.kill();
     let _ = child.wait();
 }
 
-fn command(program: &str, args: &[&OsStr], path: &Path) -> Command {
-    let mut command = Command::new(program);
+fn command(program: &str, args: &[&OsStr], path: &Path, detach: bool) -> Result<Command> {
+    let mut command = if detach {
+        let executable =
+            this_executable().map_err(|error| format!("cannot run {program}: {error}"))?;
+        let mut command = Command::new(executable);
+        command.arg(DETACH);
+        command
+    } else {
+        Command::new(program)
+    };
     // A child must never move the caller's shell, even one that runs `repot cd`.
     command.env_remove("REPOT_CD_FILE");
     // These variables override `current_dir` and could redirect a bulk operation
@@ -126,19 +235,31 @@ fn command(program: &str, args: &[&OsStr], path: &Path) -> Command {
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_NO_REPLACE_OBJECTS", "1")
         .env("GIT_ALLOW_PROTOCOL", "file:https:http:ssh:git:codecommit");
+    // The detached helper starts its own session, and with it its own process
+    // group; it could not if it already led one.
     #[cfg(unix)]
-    {
+    if !detach {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
-    command
+    Ok(command)
 }
 
 pub fn run(program: &str, args: &[&OsStr], path: &Path, timeout: Duration) -> Result<Output> {
     if cancellation_requested() {
         return Err(CANCELLED.into());
     }
-    let mut child = command(program, args, path)
+    let detach = cfg!(unix) && may_contact_remote(program, args);
+    let mut command = command(program, args, path, detach)?;
+    // An unnamed file rather than a pipe: a lingering SSH connection master may
+    // keep stderr open long after Git has finished.
+    let diagnostics = detach
+        .then(tempfile::tempfile)
+        .and_then(std::result::Result::ok);
+    if let Some(writer) = diagnostics.as_ref().and_then(|file| file.try_clone().ok()) {
+        command.stderr(writer);
+    }
+    let mut child = command
         .spawn()
         .map_err(|error| format!("cannot run {program}: {error}"))?;
     let stdout = child
@@ -209,6 +330,7 @@ pub fn run(program: &str, args: &[&OsStr], path: &Path, timeout: Duration) -> Re
         success: status.success(),
         code: status.code(),
         stdout: text,
+        authentication_failed: !status.success() && diagnostics.is_some_and(authentication_failed),
     })
     .map_err(|_| format!("{program} returned unreadable output"))
 }

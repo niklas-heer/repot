@@ -5,11 +5,13 @@
 mod tests {
     use std::env;
     use std::fs;
+    use std::io::Read;
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
     use std::time::{Duration, Instant};
 
+    use portable_pty::{CommandBuilder, PtySize, native_pty_system};
     use tempfile::TempDir;
 
     struct Fixture {
@@ -136,6 +138,94 @@ mod tests {
         assert_eq!(rows[0]["state"], "synced");
         assert_eq!(rows[0]["action"], "review");
         assert_eq!(rows[0]["dirty"]["untracked"], 1);
+    }
+
+    /// Stands in for SSH with a locked key: it asks on the terminal when there
+    /// is one, and otherwise gives up the way OpenSSH does.
+    const LOCKED_KEY_SSH: &str = "#!/bin/sh\nif (: </dev/tty) 2>/dev/null; then\n  printf 'Enter passphrase: ' >/dev/tty\n  read -r answer </dev/tty\nfi\necho 'git@example.invalid: Permission denied (publickey).' >&2\nexit 255\n";
+
+    fn locked_key_ssh(fixture: &Fixture) -> PathBuf {
+        let ssh = fixture.directory.path().join("locked-key-ssh");
+        fs::write(&ssh, LOCKED_KEY_SSH).expect("SSH stand-in");
+        fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).expect("executable stand-in");
+        ssh
+    }
+
+    #[test]
+    fn ssh_cannot_prompt_on_the_callers_terminal_and_the_failure_explains_why() {
+        let fixture = Fixture::new();
+        let ssh = locked_key_ssh(&fixture);
+        for (key, value) in [
+            ("core.sshCommand", ssh.to_str().expect("UTF-8 path")),
+            ("ssh.variant", "ssh"),
+            (
+                "remote.origin.url",
+                "ssh://git@example.invalid/team/project.git",
+            ),
+        ] {
+            fixture.git(&["-C", "ghq/project", "config", key, value]);
+        }
+        let pair = native_pty_system()
+            .openpty(PtySize::default())
+            .expect("open PTY");
+        let home = fixture.directory.path();
+        let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_repot"));
+        command.args(["status", "--json", "--timeout", "20"]);
+        command.cwd(home);
+        command.env("HOME", home);
+        command.env("XDG_CONFIG_HOME", home.join("config"));
+        command.env("XDG_STATE_HOME", home.join("state"));
+        command.env("GHQ_ROOT", home.join("ghq"));
+        command.env("GIT_CONFIG_GLOBAL", home.join("gitconfig"));
+        command.env("GIT_CONFIG_NOSYSTEM", "1");
+        command.env_remove("GIT_SSH_COMMAND");
+        command.env_remove("GIT_SSH");
+        let started = Instant::now();
+        let mut child = pair.slave.spawn_command(command).expect("repot in a PTY");
+        drop(pair.slave);
+        let mut reader = pair.master.try_clone_reader().expect("PTY reader");
+        let output = std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let mut buffer = [0; 4096];
+            while let Ok(count @ 1..) = reader.read(&mut buffer) {
+                bytes.extend_from_slice(&buffer[..count]);
+            }
+            String::from_utf8_lossy(&bytes).into_owned()
+        });
+        let status = child.wait().expect("repot exits");
+        let elapsed = started.elapsed();
+        let output = output.join().expect("PTY output");
+        assert!(elapsed < Duration::from_secs(10), "stalled: {output}");
+        assert_eq!(status.exit_code(), 1, "{output}");
+        assert!(output.contains("fetch-failed"), "{output}");
+        assert!(output.contains("authentication failed"), "{output}");
+        assert!(!output.contains("timed out"), "{output}");
+        assert!(!output.contains("Enter passphrase"), "{output}");
+        assert!(!output.contains("Permission denied"), "{output}");
+    }
+
+    #[test]
+    fn clone_that_cannot_authenticate_says_so_and_keeps_the_users_ssh_command() {
+        let fixture = Fixture::new();
+        let ssh = locked_key_ssh(&fixture);
+        let output = fixture
+            .command(Path::new(env!("CARGO_BIN_EXE_repot")))
+            .args(["clone", "ssh://git@example.invalid/team/other.git"])
+            .env("GIT_SSH_COMMAND", &ssh)
+            .env("GIT_SSH_VARIANT", "ssh")
+            .output()
+            .expect("repot runs");
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{errors}");
+        assert!(errors.contains("authentication failed"), "{errors}");
+        assert!(!errors.contains("Permission denied"), "{errors}");
+        assert!(
+            !fixture
+                .directory
+                .path()
+                .join("ghq/example.invalid")
+                .exists()
+        );
     }
 
     #[test]

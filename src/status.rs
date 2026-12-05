@@ -975,6 +975,8 @@ fn may_have_linked_worktrees(layout: Option<&crate::git_read::Layout>) -> bool {
     })
 }
 
+const FETCH_FAILED: &str = "fetch failed or timed out; inspect the remote with git";
+
 pub fn inspect(
     path: &Path,
     config: &Config,
@@ -1024,7 +1026,7 @@ pub fn inspect(
                 return Err(process::CANCELLED.into());
             }
             report.state = "fetch-failed".into();
-            report.fail("fetch failed or timed out; inspect the remote with git");
+            report.fail(fetched.map_or(FETCH_FAILED, |output| output.failure(FETCH_FAILED)));
             return Ok(report);
         }
         // The ahead/behind counts must describe the refs the fetch just wrote.
