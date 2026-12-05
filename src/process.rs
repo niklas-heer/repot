@@ -9,30 +9,58 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
-static CANCELLATION: OnceLock<Result<Arc<AtomicBool>>> = OnceLock::new();
+/// The error every subprocess returns once SIGINT or SIGTERM has arrived.
+pub const CANCELLED: &str = "operation cancelled";
+/// Exit code after Ctrl-C, as shells report a command ended by SIGINT.
+pub const INTERRUPTED_EXIT: u8 = 130;
+#[derive(Default)]
+struct Signals {
+    cancelled: Arc<AtomicBool>,
+    /// Set by SIGINT only, which decides the exit code.
+    interrupted: Arc<AtomicBool>,
+}
+
+static CANCELLATION: OnceLock<Result<Signals>> = OnceLock::new();
 
 /// Register once before starting CLI work so subprocesses can unwind on signals.
 pub fn install_cancellation() -> Result<()> {
     CANCELLATION
         .get_or_init(|| {
-            let cancelled = Arc::new(AtomicBool::new(false));
+            let signals = Signals::default();
             #[cfg(unix)]
-            for signal in [signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT] {
-                signal_hook::flag::register(signal, Arc::clone(&cancelled))
+            for (signal, flag) in [
+                (signal_hook::consts::SIGTERM, &signals.cancelled),
+                (signal_hook::consts::SIGINT, &signals.interrupted),
+                (signal_hook::consts::SIGINT, &signals.cancelled),
+            ] {
+                signal_hook::flag::register(signal, Arc::clone(flag))
                     .map_err(|_| "cannot install cancellation handler".to_owned())?;
             }
-            Ok(cancelled)
+            Ok(signals)
         })
         .as_ref()
         .map(|_| ())
         .map_err(Clone::clone)
 }
 
-fn cancellation_requested() -> bool {
-    CANCELLATION
-        .get()
-        .and_then(|result| result.as_ref().ok())
-        .is_some_and(|cancelled| cancelled.load(Ordering::Relaxed))
+fn signals() -> Option<&'static Signals> {
+    CANCELLATION.get().and_then(|result| result.as_ref().ok())
+}
+
+pub fn cancellation_requested() -> bool {
+    signals().is_some_and(|signals| signals.cancelled.load(Ordering::Relaxed))
+}
+
+pub fn interrupted() -> bool {
+    signals().is_some_and(|signals| signals.interrupted.load(Ordering::Relaxed))
+}
+
+/// A program running in the foreground, such as an editor, handled Ctrl-C
+/// itself and then succeeded, so the interrupt was never meant for repot.
+pub fn interrupt_handled() {
+    if let Some(signals) = signals() {
+        signals.interrupted.store(false, Ordering::Relaxed);
+    }
 }
 
 pub struct Output {
@@ -108,7 +136,7 @@ fn command(program: &str, args: &[&OsStr], path: &Path) -> Command {
 
 pub fn run(program: &str, args: &[&OsStr], path: &Path, timeout: Duration) -> Result<Output> {
     if cancellation_requested() {
-        return Err("operation cancelled".into());
+        return Err(CANCELLED.into());
     }
     let mut child = command(program, args, path)
         .spawn()
@@ -140,7 +168,7 @@ pub fn run(program: &str, args: &[&OsStr], path: &Path, timeout: Duration) -> Re
     let text = loop {
         if cancellation_requested() {
             terminate(&mut child);
-            return Err("operation cancelled".into());
+            return Err(CANCELLED.into());
         }
         let remaining = timeout.saturating_sub(started.elapsed());
         if remaining.is_zero() {
@@ -169,7 +197,7 @@ pub fn run(program: &str, args: &[&OsStr], path: &Path, timeout: Duration) -> Re
         }
         if cancellation_requested() {
             terminate(&mut child);
-            return Err("operation cancelled".into());
+            return Err(CANCELLED.into());
         }
         if started.elapsed() >= timeout {
             terminate(&mut child);

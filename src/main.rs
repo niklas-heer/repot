@@ -472,11 +472,15 @@ fn main() -> ExitCode {
         Ok(cli) => cli,
         Err(error) => error.exit(),
     };
-    match run(cli) {
-        Ok(code) => ExitCode::from(code),
-        Err(error) => {
-            ui::error(&error);
-            ExitCode::FAILURE
-        }
+    let result = run(cli);
+    if let Err(error) = &result {
+        ui::error(error);
     }
+    if process::interrupted() {
+        if !matches!(&result, Err(error) if error.starts_with(process::CANCELLED)) {
+            ui::error(process::CANCELLED);
+        }
+        return ExitCode::from(process::INTERRUPTED_EXIT);
+    }
+    result.map_or(ExitCode::FAILURE, ExitCode::from)
 }

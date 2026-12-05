@@ -311,7 +311,8 @@ fn get(config: &Config, spec: &Spec, options: &Options, allow_vanity: bool) -> R
         // directory. Drop it before resolving or attempting another destination.
         drop(stage);
         remove_empty_created_parents(parent, anchor);
-        if allow_vanity
+        if !process::cancellation_requested()
+            && allow_vanity
             && let Some(vanity) =
                 crate::remote_extra::vanity(&spec.url, Duration::from_secs(options.timeout))?
         {

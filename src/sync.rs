@@ -3,7 +3,7 @@
 use crate::Result;
 use crate::config::Config;
 use crate::status::{self, Options, Report};
-use crate::ui;
+use crate::{process, ui};
 
 pub fn run(
     config: &Config,
@@ -44,7 +44,16 @@ pub fn run(
             progress.as_ref(),
             (!dry_run).then_some(finish),
             &repositories,
-        )?
+        )
+        .map_err(|error| {
+            if error == process::CANCELLED && !dry_run {
+                format!(
+                    "{error}; repositories already updated stay updated, rerun repot sync to finish"
+                )
+            } else {
+                error
+            }
+        })?
     };
     status::render(
         &reports,

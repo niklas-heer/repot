@@ -221,6 +221,10 @@ Host github.com
   ControlPersist 60
 ```
 
+Ctrl+C stops running Git and helper processes, prints `operation cancelled` and
+exits with code 130. `status` and `sync` then print no partial report;
+repositories that `sync` had already updated stay updated.
+
 In a terminal, the report groups repositories by what they need: **Failed**, **Held
 back by local changes** (behind, but uncommitted work blocks a fast-forward),
 **Needs review**, **Ready to push**, **Ready to update** (or **Updated** after a
@@ -254,9 +258,9 @@ return. Existing feature branches and their commits are retained.
 
 Exit codes: `0` completed, `1` operational failure, `2` invalid usage (including a
 status or sync query that matches no repository), `3` manual review or push
-needed. Failures take precedence over review in a mixed batch. In Nushell, read
-exit code 3 with `repot status --json | complete`, because nu raises a non-zero
-exit as an error.
+needed, `130` cancelled with Ctrl+C. Failures take precedence over review in a
+mixed batch. In Nushell, read exit code 3 with `repot status --json | complete`,
+because nu raises a non-zero exit as an error.
 
 ## Scratch projects and publishing
 

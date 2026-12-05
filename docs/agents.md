@@ -136,6 +136,7 @@ do not interpret a clone or archive action as a status action.
 | `1` | Operational failure; inspect stderr and any per-repository reports. |
 | `2` | Invalid CLI usage; correct the invocation. |
 | `3` | Manual review or a manual push decision is needed in status/sync or a checkout update. |
+| `130` | Cancelled with SIGINT (Ctrl+C). Status/sync print no report; inspect current state before retrying. |
 
 In bulk status/sync, operational failures take precedence over review. A nonzero
 bulk result can coexist with successful independent entries. Do not blindly retry

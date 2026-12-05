@@ -185,6 +185,7 @@ fn launch(words: &[OsString], argument: &OsString) -> Result<()> {
         .status()
         .map_err(|error| format!("cannot start {}: {error}", program.to_string_lossy()))?;
     if status.success() {
+        process::interrupt_handled();
         Ok(())
     } else {
         Err(format!(

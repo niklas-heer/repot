@@ -238,8 +238,9 @@ pub fn collect(
             .map(|_| {
                 scope.spawn(|| {
                     let mut reports = Vec::new();
-                    while let Some(repo) =
-                        order.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                    while !process::cancellation_requested()
+                        && let Some(repo) =
+                            order.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
                     {
                         if let Some(progress) = progress {
                             progress.working_on(&ui::repository_name(&repo.path, &config.roots));
@@ -279,6 +280,10 @@ pub fn collect(
         }
         Ok::<_, String>(reports)
     })?;
+    // Reports from a cancelled run are partial and would read as failures.
+    if process::cancellation_requested() {
+        return Err(process::CANCELLED.into());
+    }
     reports.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(reports)
 }
@@ -994,34 +999,34 @@ pub fn inspect(
     let remote = choose_remote(path, snapshot.branch.as_deref(), &remotes, timeout)?;
     report.remote = Some(remote.clone());
     report.confirmed = fetch && confirmed(path, &remote, github, timeout)?;
-    if fetch
-        && !report.confirmed
-        && probe(
-            path,
-            &[
-                "fetch",
-                "--prune",
-                "--no-tags",
-                "--no-prune-tags",
-                // Explicit refspecs alone still honor configured opportunistic
-                // mappings, which can target local branches. Clear those too.
-                "--refmap=",
-                "--no-recurse-submodules",
-                "--",
-                &remote,
-                &format!("+refs/heads/*:refs/remotes/{remote}/*"),
-            ],
-            timeout,
-        )
-        .ok()
-        .flatten()
-        .is_none()
-    {
-        report.state = "fetch-failed".into();
-        report.fail("fetch failed or timed out; inspect the remote with git");
-        return Ok(report);
-    }
     if fetch && !report.confirmed {
+        let refspec = format!("+refs/heads/*:refs/remotes/{remote}/*");
+        let args: Vec<&OsStr> = [
+            "fetch",
+            "--prune",
+            "--no-tags",
+            "--no-prune-tags",
+            // Explicit refspecs alone still honor configured opportunistic
+            // mappings, which can target local branches. Clear those too.
+            "--refmap=",
+            "--no-recurse-submodules",
+            "--",
+            &remote,
+            &refspec,
+        ]
+        .into_iter()
+        .map(OsStr::new)
+        .collect();
+        let fetched = process::run("git", &args, path, timeout);
+        if !fetched.as_ref().is_ok_and(|output| output.success) {
+            // A cancelled fetch says nothing about the remote.
+            if process::cancellation_requested() {
+                return Err(process::CANCELLED.into());
+            }
+            report.state = "fetch-failed".into();
+            report.fail("fetch failed or timed out; inspect the remote with git");
+            return Ok(report);
+        }
         // The ahead/behind counts must describe the refs the fetch just wrote.
         snapshot = read_snapshot(path, timeout)?;
     }
