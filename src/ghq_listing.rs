@@ -48,10 +48,10 @@ struct Entry {
 pub fn root(config: &Config, all: bool) -> Result<u8> {
     if all {
         for root in config.roots.iter().rev() {
-            println!("{}", root.display());
+            crate::ui::line(format_args!("{}", root.display()))?;
         }
     } else {
-        println!("{}", config.primary_root()?.display());
+        crate::ui::line(format_args!("{}", config.primary_root()?.display()))?;
     }
     Ok(0)
 }
@@ -75,10 +75,10 @@ pub fn list(config: &Config, options: &ListOptions) -> Result<u8> {
     }
     if options.json {
         entries.sort_by(|left, right| left.path.cmp(&right.path));
-        println!(
+        crate::ui::line(format_args!(
             "{}",
             serde_json::to_string_pretty(&entries).map_err(|error| error.to_string())?
-        );
+        ))?;
     } else {
         let mut lines = if options.unique {
             unique_names(&entries)
@@ -96,7 +96,7 @@ pub fn list(config: &Config, options: &ListOptions) -> Result<u8> {
         };
         lines.sort();
         for line in lines {
-            println!("{line}");
+            crate::ui::line(format_args!("{line}"))?;
         }
     }
     Ok(0)

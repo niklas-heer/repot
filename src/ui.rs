@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use crate::Result;
 pub use clap::builder::styling::Style;
 use clap::builder::styling::{Ansi256Color, AnsiColor, Effects};
 
@@ -203,6 +204,29 @@ pub fn repository_name(path: &Path, roots: &[std::path::PathBuf]) -> String {
         return visible(&Path::new("~").join(relative).to_string_lossy());
     }
     visible(&path.to_string_lossy())
+}
+
+/// Write one line of command output to stdout.
+pub fn line(content: impl Display) -> Result<()> {
+    printed(writeln!(std::io::stdout().lock(), "{content}"))
+}
+
+/// Write command output to stdout exactly as given.
+pub fn text(content: &str) -> Result<()> {
+    printed(std::io::stdout().lock().write_all(content.as_bytes()))
+}
+
+/// The outcome of writing to stdout. A reader that went away, as in
+/// `repot list | head -1`, is not a failure: the rest of the output is dropped
+/// and the command finishes its work. `SIGPIPE` stays ignored, because dying
+/// from it would skip stopping child processes and removing staging directories.
+pub fn printed(result: std::io::Result<()>) -> Result<()> {
+    match result {
+        Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
+            Err(format!("cannot print output: {error}"))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Print a failure the way every command reports one.

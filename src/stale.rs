@@ -67,10 +67,10 @@ pub fn run(config: &Config, options: &Options) -> Result<u8> {
         local_work: doctor::local_work(path),
     })?;
     if options.json {
-        println!(
+        crate::ui::line(format_args!(
             "{}",
             serde_json::to_string_pretty(&stale).map_err(|error| error.to_string())?
-        );
+        ))?;
         return Ok(0);
     }
     let paint = ui::Paint::stdout();
@@ -88,7 +88,7 @@ pub fn run(config: &Config, options: &Options) -> Result<u8> {
                 )
             )
         );
-        print!("{out}");
+        crate::ui::text(&out)?;
         return Ok(0);
     }
     let _ = writeln!(
@@ -131,7 +131,7 @@ pub fn run(config: &Config, options: &Options) -> Result<u8> {
         paint.paint(ui::BOLD, "repot rm NAME"),
         paint.paint(ui::BOLD, "repot trash restore")
     );
-    print!("{out}");
+    crate::ui::text(&out)?;
     Ok(0)
 }
 

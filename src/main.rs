@@ -1,5 +1,8 @@
 //! Safe, portable management of Git checkouts in a ghq-compatible tree.
 
+// `println!` panics when the reader has gone away; write through `ui` instead.
+#![deny(clippy::print_stdout)]
+
 mod completions;
 mod config;
 mod discovery;
@@ -29,7 +32,6 @@ mod visits;
 mod work;
 
 use clap::{Args, CommandFactory, FromArgMatches as _, Parser, Subcommand};
-use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -283,10 +285,7 @@ fn load_config(cli: &Cli) -> Result<config::Config> {
 fn run_standalone(cli: &Cli) -> Option<Result<u8>> {
     let result = match &cli.command {
         Commands::Mcp => return Some(mcp::run(cli.manifest.clone())),
-        Commands::AgentGuide => std::io::stdout()
-            .lock()
-            .write_all(include_bytes!("../docs/agents.md"))
-            .map_err(|error| format!("cannot print agent guide: {error}")),
+        Commands::AgentGuide => ui::text(include_str!("../docs/agents.md")),
         Commands::ShellInit { shell, no_track } => navigation::shell_init(shell, !no_track),
         // Runs on every directory change, so it never loads configuration and
         // never fails the shell: a visit that cannot be recorded is dropped.
@@ -424,12 +423,12 @@ fn show_info(config: &config::Config, query: Option<&str>, json: bool) -> Result
     let visits = visits::load();
     let info = info::gather(&path, visits.get(&path));
     if json {
-        println!(
+        crate::ui::line(format_args!(
             "{}",
             serde_json::to_string_pretty(&info).map_err(|error| error.to_string())?
-        );
+        ))?;
     } else {
-        print!("{}", info::render(&info, &config.roots));
+        crate::ui::text(&info::render(&info, &config.roots))?;
     }
     Ok(u8::from(info.unreadable))
 }

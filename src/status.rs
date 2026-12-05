@@ -177,7 +177,7 @@ pub fn run(config: &Config, options: &Options, scope: &Scope<'_>) -> Result<u8> 
         && std::io::stdout().is_terminal()
         && let Some(hint) = crate::stale::weekly_hint(config)
     {
-        print!("{hint}");
+        crate::ui::text(&hint)?;
     }
     Ok(code)
 }
@@ -306,15 +306,15 @@ pub struct View<'a> {
 
 pub fn render(reports: &[Report], json: bool, view: &View<'_>) -> Result<u8> {
     if json {
-        println!(
+        crate::ui::line(format_args!(
             "{}",
             serde_json::to_string_pretty(reports).map_err(|error| error.to_string())?
-        );
+        ))?;
     } else if std::io::stdout().is_terminal() {
-        print!("{}", terminal_report(reports, view));
+        crate::ui::text(&terminal_report(reports, view))?;
     } else {
         for report in reports {
-            println!(
+            crate::ui::line(format_args!(
                 "{}\t{}\t{}\tdirty={}/{}/{} stashes={}\t{}{}",
                 report.action,
                 report.state,
@@ -325,7 +325,7 @@ pub fn render(reports: &[Report], json: bool, view: &View<'_>) -> Result<u8> {
                 report.stashes,
                 if report.applied { "done: " } else { "" },
                 report.reason
-            );
+            ))?;
         }
     }
     Ok(if reports.iter().any(|report| report.failed) {

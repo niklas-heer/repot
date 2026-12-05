@@ -1,7 +1,5 @@
 //! Shell completion and help rendering from the authoritative CLI definition.
 
-use std::io::{self, Write};
-
 use clap::{Command, ValueEnum};
 use clap_complete::Generator;
 
@@ -73,10 +71,7 @@ pub fn render(shell: Shell, mut command: Command) -> Result<()> {
         Shell::Fish => wire_fish(&generate(&clap_complete::shells::Fish, &command)?),
         Shell::Nu => wire_nu(&render_nu(&command)?),
     };
-    io::stdout()
-        .lock()
-        .write_all(text.as_bytes())
-        .map_err(|error| format!("cannot print completions: {error}"))
+    crate::ui::text(&text)
 }
 
 fn generate(generator: &dyn Generator, command: &Command) -> Result<String> {
@@ -267,6 +262,5 @@ pub fn help(path: &[String], mut command: Command) -> Result<()> {
     } else {
         help.to_string()
     };
-    writeln!(io::stdout().lock(), "{}", text.trim_end())
-        .map_err(|error| format!("cannot print help: {error}"))
+    crate::ui::line(text.trim_end())
 }

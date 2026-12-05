@@ -119,10 +119,11 @@ pub fn handoff(path: &Path) -> Result<()> {
     env::var_os("REPOT_CD_FILE").map_or_else(
         || {
             let mut output = io::stdout().lock();
-            output
-                .write_all(bytes)
-                .and_then(|()| output.write_all(b"\n"))
-                .map_err(|error| format!("cannot print repository path: {error}"))
+            crate::ui::printed(
+                output
+                    .write_all(bytes)
+                    .and_then(|()| output.write_all(b"\n")),
+            )
         },
         |file| {
             fs::write(file, bytes)
@@ -144,16 +145,13 @@ pub fn shell_init(shell: &str, track: bool) -> Result<()> {
         }
     };
     let mut output = io::stdout().lock();
-    output
-        .write_all(script.as_bytes())
-        .and_then(|()| {
-            if track {
-                output.write_all(hook.as_bytes())
-            } else {
-                Ok(())
-            }
-        })
-        .map_err(|error| format!("cannot print shell integration: {error}"))
+    crate::ui::printed(output.write_all(script.as_bytes()).and_then(|()| {
+        if track {
+            output.write_all(hook.as_bytes())
+        } else {
+            Ok(())
+        }
+    }))
 }
 
 // Directory-change hooks feed the picker's frecency ranking. They call the

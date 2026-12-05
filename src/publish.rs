@@ -124,7 +124,7 @@ pub fn run(config: &Config, options: &Options) -> Result<u8> {
                 "forge authentication checked; remote availability is unconfirmed until creation succeeds",
             );
         }
-        println!(
+        crate::ui::line(format_args!(
             "would {} {} repository {} and push branch {} without force; then move {} to {}",
             if options.resume {
                 "verify existing"
@@ -136,7 +136,7 @@ pub fn run(config: &Config, options: &Options) -> Result<u8> {
             snapshot.branch,
             source.display(),
             target.destination.display()
-        );
+        ))?;
         return Ok(0);
     }
     let url = if let Some(url) = resume_url {

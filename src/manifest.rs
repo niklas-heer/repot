@@ -21,18 +21,18 @@ struct Report {
 
 fn render(reports: &[Report], json: bool) -> Result<u8> {
     if json {
-        println!(
+        crate::ui::line(format_args!(
             "{}",
             serde_json::to_string_pretty(reports).map_err(|error| error.to_string())?
-        );
+        ))?;
     } else {
         for report in reports {
-            println!(
+            crate::ui::line(format_args!(
                 "{}\t{}\t{}",
                 report.action,
                 report.path.display(),
                 report.reason
-            );
+            ))?;
         }
     }
     Ok(u8::from(

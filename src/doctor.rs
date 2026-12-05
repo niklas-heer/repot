@@ -514,10 +514,10 @@ fn fix(config: &Config, findings: &[Finding], options: &Options) -> Result<u8> {
 /// The planned fixes of `--fix --dry-run`, as JSON or as a short list.
 fn render_plan(config: &Config, planned: &[Planned], json: bool) -> Result<()> {
     if json {
-        println!(
+        crate::ui::line(format_args!(
             "{}",
             serde_json::to_string_pretty(planned).map_err(|error| error.to_string())?
-        );
+        ))?;
         return Ok(());
     }
     if planned.is_empty() {
@@ -561,7 +561,7 @@ fn render_plan(config: &Config, planned: &[Planned], json: bool) -> Result<()> {
             format!("{fixed} would be fixed, {left} would be left for you")
         )
     );
-    print!("{out}");
+    crate::ui::text(&out)?;
     Ok(())
 }
 
@@ -722,10 +722,10 @@ impl Planned {
 
 fn render(findings: &[Finding], checked: usize, online: bool, json: bool) -> Result<()> {
     if json {
-        println!(
+        crate::ui::line(format_args!(
             "{}",
             serde_json::to_string_pretty(findings).map_err(|error| error.to_string())?
-        );
+        ))?;
         return Ok(());
     }
     let paint = ui::Paint::stdout();
@@ -814,6 +814,6 @@ fn render(findings: &[Finding], checked: usize, online: bool, json: bool) -> Res
             )
         );
     }
-    print!("{out}");
+    crate::ui::text(&out)?;
     Ok(())
 }

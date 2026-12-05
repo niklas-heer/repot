@@ -210,7 +210,10 @@ fn restore(config: &Config, id: &str, dry_run: bool) -> Result<u8> {
     let source = directory.join("repo");
     preflight(&source, &metadata.original_path, metadata.bare)?;
     if dry_run {
-        println!("would restore {id} to {}", metadata.original_path.display());
+        crate::ui::line(format_args!(
+            "would restore {id} to {}",
+            metadata.original_path.display()
+        ))?;
         return Ok(0);
     }
     move_repository(&source, &metadata.original_path, metadata.bare)?;
@@ -358,18 +361,18 @@ fn move_repository(source: &Path, destination: &Path, bare: bool) -> Result<()> 
 
 fn render(reports: &[Report], json: bool) -> Result<u8> {
     if json {
-        println!(
+        crate::ui::line(format_args!(
             "{}",
             serde_json::to_string_pretty(reports).map_err(|error| error.to_string())?
-        );
+        ))?;
     } else {
         for report in reports {
-            println!(
+            crate::ui::line(format_args!(
                 "{}\t{}\t{}",
                 report.action,
                 report.id,
                 report.path.display()
-            );
+            ))?;
         }
     }
     Ok(0)

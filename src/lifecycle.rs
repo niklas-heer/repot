@@ -101,14 +101,14 @@ pub fn new_project(
     let parent = target.parent().ok_or("destination has no parent")?;
     existing_parent(&target)?;
     if dry_run {
-        println!(
+        crate::ui::line(format_args!(
             "would create scratch repository at {}{}",
             target.display(),
             template
                 .as_ref()
                 .map(|template| format!(" from template {}", template.source))
                 .unwrap_or_default()
-        );
+        ))?;
         return Ok(());
     }
     fs::create_dir_all(parent).map_err(|error| format!("create scratch parent: {error}"))?;

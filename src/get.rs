@@ -171,15 +171,15 @@ pub fn run(config: &Config, options: &Options) -> Result<u8> {
 /// Paths go to stdout for scripts; a readable line per repository goes to stderr.
 fn print_reports(config: &Config, options: &Options, reports: &[Report]) -> Result<()> {
     if options.json {
-        println!(
+        crate::ui::line(format_args!(
             "{}",
             serde_json::to_string_pretty(reports).map_err(|error| error.to_string())?
-        );
+        ))?;
         return Ok(());
     }
     for report in reports {
         if report.code == 0 {
-            println!("{}", report.path.display());
+            crate::ui::line(format_args!("{}", report.path.display()))?;
         }
         if !options.silent || report.code != 0 {
             let (symbol, style) = match report.code {
@@ -483,7 +483,7 @@ pub fn create(config: &Config, options: &CreateOptions) -> Result<u8> {
         .map(|input| lifecycle::Template::resolve(config, input))
         .transpose()?;
     if options.dry_run {
-        println!("would create {}", spec.path.display());
+        crate::ui::line(format_args!("would create {}", spec.path.display()))?;
         return Ok(0);
     }
     let parent = spec.path.parent().ok_or("destination has no parent")?;
@@ -504,7 +504,7 @@ pub fn create(config: &Config, options: &CreateOptions) -> Result<u8> {
     if std::env::var_os("REPOT_CD_FILE").is_some() {
         navigation::handoff(&spec.path)?;
     } else {
-        println!("{}", spec.path.display());
+        crate::ui::line(format_args!("{}", spec.path.display()))?;
     }
     Ok(0)
 }
