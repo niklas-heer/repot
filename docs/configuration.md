@@ -23,6 +23,8 @@ repot root --all
 Existing checkouts are reused across roots. Registered manifest paths are also
 discoverable, even outside the tree. `root --all` prints roots in priority order.
 Directory symlinks are not traversed; linked worktrees are supported by discovery.
+A directory below a root that you may not read, such as `lost+found`, is skipped
+with a warning; an unreadable root itself is an error.
 Bare repositories appear in `list`, while bulk status/sync use working checkouts.
 
 Short repository names honor `ghq.user`, `github.user`, `ghq.completeUser`, and

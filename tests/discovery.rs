@@ -235,6 +235,72 @@ mod tests {
     }
 
     #[cfg(unix)]
+    /// Takes away all access to a directory until dropped.
+    #[cfg(unix)]
+    struct Locked(PathBuf);
+
+    #[cfg(unix)]
+    impl Locked {
+        /// `None` when permissions do not apply, as for the superuser.
+        fn new(path: PathBuf) -> Option<Self> {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).expect("lock directory");
+            let locked = Self(path);
+            fs::read_dir(&locked.0).is_err().then_some(locked)
+        }
+    }
+
+    #[cfg(unix)]
+    impl Drop for Locked {
+        fn drop(&mut self) {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn unreadable_directories_below_a_root_are_skipped_with_a_warning() {
+        let world = World::new();
+        let checkout = world.path("ghq/github.com/owner/project");
+        world.init(&checkout);
+        fs::create_dir(world.path("ghq/lost+found")).expect("unreadable directory");
+        let Some(_below) = Locked::new(world.path("ghq/lost+found")) else {
+            return;
+        };
+        for args in [
+            &["status", "--no-fetch", "--json"][..],
+            &["sync", "--dry-run", "--json"],
+            &["info", "project", "--json"],
+        ] {
+            let output = world.repot(args);
+            let errors = String::from_utf8_lossy(&output.stderr);
+            // A checkout without a remote needs review.
+            assert!(
+                matches!(output.status.code(), Some(0 | 3)),
+                "{args:?}: {errors}"
+            );
+            assert!(
+                errors.contains("skipped unreadable directory") && errors.contains("lost+found"),
+                "{args:?}: {errors}"
+            );
+            assert!(
+                String::from_utf8_lossy(&output.stdout).contains("github.com/owner/project"),
+                "{args:?}"
+            );
+        }
+
+        let Some(_root) = Locked::new(world.path("ghq")) else {
+            return;
+        };
+        for args in [&["status", "--no-fetch"][..], &["scan", "ghq"]] {
+            let output = world.repot(args);
+            let errors = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.code(), Some(1), "{args:?}: {errors}");
+            assert!(errors.contains("read directory"), "{args:?}: {errors}");
+        }
+    }
+
     #[test]
     fn directory_symlinks_are_not_followed_even_when_cyclic() {
         let world = World::new();

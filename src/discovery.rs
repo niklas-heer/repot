@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::Result;
 use crate::config::Config;
+use crate::{Result, ui};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Repository {
@@ -87,16 +87,39 @@ pub fn validate_public_path(path: &Path) -> Result<()> {
 }
 
 fn walk(start: &Path, exclude: bool, paths: &mut BTreeSet<PathBuf>) -> Result<()> {
-    if !start.exists() {
+    if !start
+        .try_exists()
+        .map_err(|error| format!("read directory {}: {error}", start.display()))?
+    {
         return Ok(());
     }
+    // Only the directory that was asked for has to be readable: one such as
+    // `lost+found` further down must not hide every other checkout. A scan of a
+    // whole home directory passes over those quietly.
+    let skip = |path: &Path, error: &std::io::Error| {
+        let skipped = path != start && error.kind() == std::io::ErrorKind::PermissionDenied;
+        if skipped && !exclude {
+            ui::note(
+                "!",
+                ui::WARN,
+                &format!(
+                    "skipped unreadable directory {}",
+                    ui::visible(&path.to_string_lossy())
+                ),
+            );
+        }
+        skipped
+    };
     let mut pending = vec![start.to_path_buf()];
     while let Some(path) = pending.pop() {
         if private_path(&path) {
             continue;
         }
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|error| format!("inspect {}: {error}", path.display()))?;
+        let metadata = match fs::symlink_metadata(&path) {
+            Ok(metadata) => metadata,
+            Err(error) if skip(&path, &error) => continue,
+            Err(error) => return Err(format!("inspect {}: {error}", path.display())),
+        };
         if metadata.is_symlink() || !metadata.is_dir() {
             continue;
         }
@@ -109,9 +132,7 @@ fn walk(start: &Path, exclude: bool, paths: &mut BTreeSet<PathBuf>) -> Result<()
         }
         let entries = match fs::read_dir(&path) {
             Ok(entries) => entries,
-            Err(error) if exclude && error.kind() == std::io::ErrorKind::PermissionDenied => {
-                continue;
-            }
+            Err(error) if skip(&path, &error) => continue,
             Err(error) => return Err(format!("read directory {}: {error}", path.display())),
         };
         for entry in entries {
