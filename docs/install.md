@@ -60,8 +60,8 @@ The locked flake builds from source with the pinned Rust toolchain and supplies
 Git at runtime.
 
 ```sh
-nix profile install github:niklas-heer/repot/v0.4.1
-nix run github:niklas-heer/repot/v0.4.1 -- --help
+nix profile install github:niklas-heer/repot/v0.4.2
+nix run github:niklas-heer/repot/v0.4.2 -- --help
 ```
 
 From a checkout, use `nix build .` or `nix run . -- --help`.
@@ -69,7 +69,7 @@ From a checkout, use `nix build .` or `nix run . -- --help`.
 ## Prebuilt archives
 
 Download your platform's archive and `SHA256SUMS` from the
-[v0.4.1 release](https://github.com/niklas-heer/repot/releases/tag/v0.4.1).
+[v0.4.2 release](https://github.com/niklas-heer/repot/releases/tag/v0.4.2).
 
 | Platform | Archive target |
 | --- | --- |
@@ -78,12 +78,12 @@ Download your platform's archive and `SHA256SUMS` from the
 | Linux ARM64 | `aarch64-unknown-linux-gnu` |
 | Linux Intel/AMD | `x86_64-unknown-linux-gnu` |
 
-Archives are named `repot-0.4.1-TARGET.tar.gz`. Linux archives target glibc.
+Archives are named `repot-0.4.2-TARGET.tar.gz`. Linux archives target glibc.
 Verify before extracting. For example, on an Apple Silicon Mac:
 
 ```sh
-grep '  repot-0.4.1-aarch64-apple-darwin.tar.gz$' SHA256SUMS | shasum -a 256 -c -
-tar -xzf repot-0.4.1-aarch64-apple-darwin.tar.gz
+grep '  repot-0.4.2-aarch64-apple-darwin.tar.gz$' SHA256SUMS | shasum -a 256 -c -
+tar -xzf repot-0.4.2-aarch64-apple-darwin.tar.gz
 mkdir -p ~/.local/bin
 install -m 755 repot ~/.local/bin/repot
 ```
