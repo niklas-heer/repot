@@ -16,7 +16,7 @@ tokio = { version = "1", default-features = false, features = ["rt", "io-std", "
 kdl = { version = "6.7.1", default-features = false }
 clap_complete = { version = "4.6.11", default-features = false }
 clap_complete_nushell = { version = "4.6.2", default-features = false }
-gix = { version = "0.88.0", default-features = false, features = ["sha1", "sha256"] }
+gix = { version = "0.91.0", default-features = false, features = ["sha1", "sha256"] }
 html5gum = { version = "0.8.4", default-features = false }
 ureq = { version = "3.4.2", default-features = false, features = ["rustls"] }
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm_0_29"] }
