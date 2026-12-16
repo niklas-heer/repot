@@ -1,0 +1,199 @@
+:root {
+  --paper: #fbf8ee;
+  --ink: #29211e;
+  --text: #5b5148;
+  --plant: #265838;
+  --pot: #d9623b;
+  --line: #c9c4b5;
+  --soil: #1e1916;
+  --frost: #efe6da;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  color: var(--ink);
+  background: var(--paper);
+  font: 17px/1.5 system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p { margin: 0 }
+body { border-top: 5px solid var(--pot) }
+button, input { font: inherit; color: inherit; background: none; border: 0; border-radius: 0 }
+button, a { touch-action: manipulation }
+button { cursor: pointer; min-height: 44px }
+a { color: var(--plant); text-underline-offset: .22em; font-weight: 650 }
+a:hover { color: #983d1e }
+code, .eyebrow, .brand, .terminal, .graph { font-family: var(--mono) }
+.wrap { width: min(1120px, 91%); margin-inline: auto }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+:focus-visible { outline: 3px solid #156ac1; outline-offset: 3px }
+header, .brand, nav, .intro, .demo-title, .toolbar, .lights, #shell, .controls, .inspect-title, .fineprint, .install-line, footer div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header { padding: 10px 0; border-bottom: 1px solid var(--line) }
+.brand, nav a { text-decoration: none; color: var(--ink) }
+.brand { font-size: 32px; font-weight: 800; letter-spacing: -.075em; margin-left: -6px }
+nav { gap: clamp(14px, 3vw, 36px); font-size: 15px }
+nav .install-link {
+  display: flex; align-items: center; padding: 0 18px; min-height: 44px;
+  color: var(--paper); background: var(--plant); border-radius: 8px; gap: 12px;
+}
+.install-link:hover { background: var(--ink) }
+.intro { padding: clamp(24px, 2.5vw, 36px) 0 18px; gap: 18px }
+.eyebrow { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--plant) }
+.dot { display: inline-block; width: 9px; height: 9px; background: var(--pot); border-radius: 50%; margin-right: 5px }
+.plant { width: 25%; flex-shrink: 0; color: #274c37 }
+h1 { font-size: clamp(43px, 5.85vw, 73px); line-height: 1.12; letter-spacing: -.028em; word-spacing: .028em; margin: 11px 0 18px; font-weight: 760 }
+em { color: var(--plant); font: italic 1.07em/1 Georgia, serif; white-space: nowrap; letter-spacing: -.044em }
+.lede { max-width: 62ch; font-size: clamp(17px, 1.6vw, 20px); color: var(--text); text-wrap: pretty }
+h2 { font-size: clamp(26px, 3vw, 36px); line-height: 1.18; letter-spacing: -.026em }
+.demo-title { gap: 6px; margin-bottom: 8px }
+.demo-title h2 { font-size: clamp(18px, 2vw, 22px); letter-spacing: -.018em }
+#restart { font-size: 15px; color: var(--plant); font-weight: 650; padding: 0 2px; white-space: nowrap }
+#restart span { font-size: 1.25em; vertical-align: middle }
+#restart:hover { text-decoration: underline }
+.bench:not([hidden]) {
+  display: grid;
+  grid-template-columns: 58% 42%;
+  grid-template-areas: "terminal inspector" "controls controls";
+  border-radius: 17px; border: 2px solid var(--ink);
+  background: var(--ink); overflow: hidden; box-shadow: 0 5px 0 var(--ink);
+}
+.terminal { grid-area: terminal; color: var(--frost); background: var(--soil); font-size: 15px; display: flex; flex-direction: column }
+.toolbar { padding: 12px 24px; font-size: 13px; color: #d3c4b7; background: #302824 }
+.toolbar > span:first-of-type { margin-right: auto; margin-left: 18px }
+.lights { gap: 6px }
+i { width: 10px; height: 10px; border-radius: 50%; background: #ec7648 }
+i:nth-child(2) { background: #f4c569 }
+i:last-child { background: #8cc96b }
+.output { padding: 14px 26px 13px; flex: 1 }
+.prompt, #shell label { font-size: 17px; font-weight: 650 }
+.prompt span, #shell label { color: #f28a60 }
+#report p { margin-top: 10px; font-weight: 650 }
+#report p span, .branch, #result, .owner { color: #c0b3a5; font-weight: 400 }
+#report p span { padding-left: 6px }
+.hold, .review { color: #f4c569 }
+.ready { color: #8bb9f4 }
+.updated, .clean { color: #a6de85 }
+#report button {
+  display: grid; width: 100%; padding: 6px 12px; margin: 1px 0;
+  grid-template-columns: minmax(0, 1fr) 4em 11.6em;
+  min-height: 36px; text-align: left; align-items: center; border-radius: 5px;
+  border-left: 3px solid transparent; font-size: clamp(13px, 1.25vw, 15px);
+}
+.repo { font-weight: 650 }
+#report button:hover { background: #362d27 }
+#report [aria-pressed=true] { border-left-color: #fa8d5f; background: #473228 }
+#report button[aria-pressed=true] .owner { color: #efc6ae }
+.facts { text-align: right; overflow-wrap: anywhere }
+#result { font-size: 13px; margin-top: 15px }
+#shell { border-top: 1px solid #514640; padding: 4px 16px 4px 26px; gap: 10px }
+#shell input { flex: 1; min-width: 0; font-size: 16px }
+#shell input::placeholder { color: #b6a99b; font-size: 14px }
+#shell button { font-size: 23px; min-width: 44px; color: #d5cfbf }
+.terminal :focus-visible, .install-line :focus-visible { outline-color: #ffd982 }
+.inspector { grid-area: inspector; background: #e8eddc; padding: 26px clamp(22px, 3.4vw, 44px) 22px; color: #24402b }
+.cycle { display: flex; gap: 3px }
+.cycle button { width: 44px; font-size: 22px; color: var(--ink); border: 1px solid #aeb8a1; border-radius: 50% }
+.cycle button:hover { background: var(--paper) }
+.cycle button:focus-visible { outline-offset: -3px }
+#details h3 { font: bold clamp(16px, 1.7vw, 21px) var(--mono); letter-spacing: -.05em; margin: 12px 0 18px; overflow-wrap: anywhere }
+.graph {
+  background: radial-gradient(circle at 1px 1px, #b4c5a9 .9px, transparent 1px) 0 0/14px 14px;
+  border-block: 1px solid #aeb8a1;
+}
+.graph svg { width: 100%; max-height: 175px; display: block; margin-inline: auto }
+.graph text { font-size: 14px; fill: currentColor; text-anchor: middle; font-weight: 650 }
+.commits { fill: #f7faef }
+.remote { fill: #9dc477 }
+.local { fill: #eb794c }
+.plan { stroke: #94412b }
+.hint { color: #303c2c; padding-top: 16px; font-size: 16px; line-height: 1.48; text-wrap: pretty }
+.controls { grid-area: controls; justify-content: flex-start; background: #fffdf6; padding: 16px 24px; border-top: 2px solid var(--ink); gap: 10px }
+.controls button, #copy {
+  border-radius: 7px; color: var(--ink); padding: 0 20px;
+  font-size: 16px; font-weight: 650; border: 1.5px solid var(--ink); white-space: nowrap;
+}
+.controls button[aria-pressed=true] { background: var(--ink); color: var(--paper) }
+.controls button.suggested { background: #ff9165; box-shadow: 0 2px var(--ink) }
+.controls button:hover, #copy:hover { background: #f8cb91; color: var(--ink) }
+#notice { margin-left: 10px; font-size: 16px; font-weight: 550; color: var(--text); text-wrap: pretty }
+.fineprint { gap: 8px 20px; flex-wrap: wrap; margin-top: 20px; color: var(--text); font-size: 14px }
+#install, .guide, footer { padding-block: 48px; border-top: 1px solid var(--line) }
+#install { margin-top: 52px; display: grid; grid-template-columns: 42% 52%; justify-content: space-between; align-items: center }
+#install h2 { margin: 12px 0 }
+.install-line { padding: 13px 15px 13px 22px; background: var(--soil); color: var(--paper); gap: 14px; border-radius: 10px }
+.install-line code { overflow-wrap: anywhere; font-size: 16px }
+#copy { background: #a6de85; min-width: 95px; padding: 0 10px }
+.other { margin-top: 12px; font-size: 15px }
+.guide div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin: 30px 0 24px }
+.guide h3 { margin-bottom: 10px; color: var(--plant) }
+footer p { font-size: 14px; margin-top: 20px; color: var(--text); max-width: 88ch }
+@media (max-width: 1040px) {
+  #report .branch { display: none }
+  #report button { grid-template-columns: 1fr auto }
+  .controls { flex-wrap: wrap }
+  #notice { flex: 1; font-size: 15px }
+}
+@media (max-width: 900px) {
+  .owner { display: none }
+  .inspector { padding: 18px }
+  .hint { font-size: 15px }
+  .plant { width: 21% }
+  #install { grid-template-columns: 1fr; gap: 22px }
+  #shell input::placeholder { font-size: 12px }
+}
+@media (max-width: 760px) {
+  .bench:not([hidden]) { grid-template-columns: 100%; grid-template-areas: "terminal" "controls" "inspector" }
+  .controls { justify-content: center; gap: 8px; padding: 16px }
+  .controls button { flex: 1; padding-inline: 8px; font-size: 15px }
+  #notice { text-align: center; margin: 3px 0 0; flex: 0 0 100%; font-size: 14px }
+  .output { padding: 12px 16px }
+  #report button { font-size: 14px; min-height: 44px; padding: 6px 8px }
+  .inspector { border-top: 2px solid var(--ink) }
+  .guide div { grid-template-columns: 1fr }
+  .plant { display: none }
+  .lede { font-size: 16px }
+  #install, .guide, footer { padding-block: 32px }
+  h1 { font-size: clamp(40px, 8vw, 57px) }
+  #shell { padding-inline: 16px 8px; gap: 6px }
+  .intro { padding-bottom: 16px }
+  .brand { font-size: 25px }
+  .brand img { width: 43px; height: 43px }
+  nav { font-size: 14px }
+  nav .install-link { padding-inline: 11px }
+  .install-line { padding-inline: 14px; gap: 8px }
+  .install-line code { font-size: 14px }
+  .terminal { font-size: 14px }
+  .toolbar { padding: 10px 16px }
+  #report p { margin-top: 9px }
+  .hint { min-height: 100px }
+}
+@media (max-width: 430px) {
+  .demo-title { align-items: center }
+  .demo-title h2 { font-size: 17px }
+  .eyebrow { font-size: 12px }
+  .brand img { width: 36px; height: 36px }
+  nav { gap: 12px }
+  nav span { display: none }
+  nav .install-link { padding-inline: 9px }
+  #shell input::placeholder { font-size: 12px }
+  .controls { padding-inline: 8px }
+  #copy { min-width: 70px }
+  .intro { padding-top: 20px }
+  #report p { font-size: 13px }
+  .facts { font-size: 12px }
+  #report button { gap: 5px }
+  #report p span { padding-left: 1px }
+}
+@media (min-width: 1000px) and (max-height: 830px) {
+  header { padding-block: 4px }
+  .intro { padding: 18px 0 8px }
+  .plant { width: 20% }
+  h1 { font-size: clamp(52px, 5vw, 63px); margin-block: 4px 8px }
+  .lede { max-width: 78ch; font-size: 17px }
+  .output { padding-block: 10px }
+  #report p, #result { margin-top: 6px }
+  .controls { padding-block: 10px }
+  .inspector { padding-block: 12px }
+  .graph svg { max-height: 152px }
+}

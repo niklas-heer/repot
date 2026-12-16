@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>repot · Keep your Git repositories in sync</title>
+  <meta name="description" content="Try repot on four sample repositories. Inspect a branch, preview a sync and see which checkouts move forward. A Git tool for macOS and Linux.">
+  <link rel="canonical" href="https://repot.nheer.io/">
+  <meta property="og:url" content="https://repot.nheer.io/">
+  <meta property="og:title" content="repot · Keep your Git repositories in sync">
+  <meta property="og:description" content="Try a fast-forward sync in your browser. Two repositories update and two need your attention.">
+  <meta property="og:image" content="https://repot.nheer.io/repot.png">
+  <meta property="og:image:alt" content="A Git branch growing from a terracotta pot">
+  <link rel="icon" href="/repot.png">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="/"><img src="/repot.png" alt="" width="58" height="58">repot</a>
+    <nav aria-label="Main">
+      <a href="https://github.com/niklas-heer/repot/blob/main/docs/guide.md" data-event="docs">Docs</a>
+      <a href="https://github.com/niklas-heer/repot" data-event="github">GitHub <span aria-hidden="true">↗</span></a>
+      <a href="#install" class="install-link">Install <span aria-hidden="true">↓</span></a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <p class="eyebrow"><span class="dot"></span> Git · macOS &amp; Linux · v{{version}}</p>
+        <h1>Keep your repos <em>in sync.</em></h1>
+        <p class="lede">One command checks all your Git repositories. Fast-forward clean branches and keep local changes in place.</p>
+      </div>
+      <svg class="plant" viewBox="0 0 310 170" fill="none" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 123h132q20 0 20-20V42M70 123c47 0 14-57 67-57h37m0 43q0-30 30-30h51"/>
+          <path d="M173 54c-21-26-8-44 31-46q-1 35-31 46Zm-62 21q-36 0-48-36 43-1 48 36Zm105 4q8-30 46-33-10 33-46 33Z" fill="#86bd60"/>
+          <path d="M150 123h68l-9 37h-48Z" fill="#d9623b"/>
+          <rect x="143" y="115" width="82" height="15" rx="4" fill="#ff9564"/>
+          <g fill="#fbf8ee">
+            <circle cx="23" cy="123" r="8"/><circle cx="69" cy="123" r="8"/><circle cx="119" cy="123" r="8"/><circle cx="174" cy="66" r="8"/>
+          </g>
+          <circle cx="255" cy="79" r="9" fill="#ef774c"/>
+        </g>
+      </svg>
+    </div>
+    <section id="demo" aria-label="Interactive terminal demo">
+      <div class="demo-title">
+        <h2>Try it on four sample repos</h2>
+        <button id="restart" type="button" disabled><span aria-hidden="true">↺</span> Start over</button>
+      </div>
+      <noscript>To run this demo, turn on JavaScript or <a href="https://nheer.com/assets/projects/repot/demo.mp4">watch the video</a>.</noscript>
+      <div class="bench" hidden>
+        <div class="terminal">
+          <div class="toolbar">
+            <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+            <span>~/ghq</span>
+            <span>sample terminal</span>
+          </div>
+          <div class="output">
+            <p class="prompt"><span aria-hidden="true">❯</span> <code id="command"></code></p>
+            <div id="report" role="group" aria-label="Select a repository to inspect its branch"></div>
+            <p id="result"></p>
+          </div>
+          <form id="shell" autocomplete="off">
+            <label for="entry"><span aria-hidden="true">❯</span><span class="sr">Enter repot status, repot sync --dry-run or repot sync</span></label>
+            <input id="entry" type="text" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="Try repot sync --dry-run">
+            <button type="submit" aria-label="Run command">↵</button>
+          </form>
+        </div>
+        <div class="inspector">
+          <div class="inspect-title">
+            <p class="eyebrow">Branch inspector</p>
+            <div class="cycle">
+              <button id="prev" aria-label="Previous repository">←</button>
+              <button id="next" aria-label="Next repository">→</button>
+            </div>
+          </div>
+          <div id="details" aria-live="polite" aria-atomic="true"></div>
+        </div>
+        <div class="controls" role="group" aria-label="Run a sample command">
+          <button data-command="status">Status</button>
+          <button data-command="preview">Dry run</button>
+          <button data-command="sync">Sync <span aria-hidden="true">→</span></button>
+          <p role="status" id="notice"></p>
+        </div>
+      </div>
+      <div class="fineprint">
+        <p>This simulation runs in your tab. It can’t access your files or run shell commands.</p>
+        <a href="https://nheer.com/assets/projects/repot/demo.mp4">Watch the CLI video <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+    <section id="install" aria-labelledby="install-title">
+      <div>
+        <p class="eyebrow">macOS &amp; Linux · ARM64 &amp; x86-64</p>
+        <h2 id="install-title">Install repot</h2>
+        <p>Already use ghq? Keep your existing tree and Git settings. Otherwise repot starts in <code>~/ghq</code>.</p>
+      </div>
+      <div>
+        <div class="install-line">
+          <code>brew install niklas-heer/tap/repot</code>
+          <button id="copy" disabled>Copy</button>
+        </div>
+        <span class="sr" id="copied" role="status"></span>
+        <p class="other"><a data-event="docs" href="https://github.com/niklas-heer/repot/blob/main/docs/install.md">Nix, Arch Linux and shell setup</a> · <a data-event="install" href="https://github.com/niklas-heer/repot/releases/latest">Download a binary</a></p>
+      </div>
+    </section>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">From a single checkout to a new machine</h2>
+      <div>
+        <article><h3><code>repot cd</code></h3><p>After shell setup, type a few letters to jump to a checkout. Frequent and recent visits bring it closer to the top.</p></article>
+        <article><h3><code>repot sync .</code></h3><p>Update just this checkout. On a clean, merged feature branch, repot can return to the default branch once it verifies your work is there.</p></article>
+        <article><h3><code>repot restore</code></h3><p>List your repositories in TOML, KDL or YAML. On a new machine, restore clones the missing ones and skips existing paths.</p></article>
+      </div>
+      <a data-event="docs" href="https://github.com/niklas-heer/repot/blob/main/docs/guide.md#status-and-sync">How repot decides when to sync →</a>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div><a href="https://nheer.io/?v=1">← More projects</a> <span>repot · <a data-event="github" href="https://github.com/niklas-heer/repot/blob/main/LICENSE">MIT license</a></span></div>
+    <p>This site counts daily views, sample commands by type, install copies or download clicks, and clicks to the docs and GitHub. Each total can rise once per page load. Your input stays in this tab.</p>
+  </footer>
+</body>
+</html>

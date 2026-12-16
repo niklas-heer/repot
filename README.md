@@ -10,7 +10,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/niklas-heer/repot" alt="MIT license"></a>
 </p>
 
-<p align="center"><a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#repot-and-ghq">repot and ghq</a> · <a href="docs/guide.md">User guide</a> · <a href="docs/configuration.md">Configuration</a></p>
+<p align="center"><a href="https://repot.nheer.io/#demo">Try the interactive demo</a> · <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="#repot-and-ghq">repot and ghq</a> · <a href="docs/guide.md">User guide</a> · <a href="docs/configuration.md">Configuration</a></p>
 
 <p align="center"><img src="demo/repot.gif" width="860" alt="repot status groups ten checkouts by what they need, repot sync fast-forwards four of them and returns a squash-merged branch to main, the inline picker previews and jumps to a repository, and repot clone brings in a new one"></p>
 
