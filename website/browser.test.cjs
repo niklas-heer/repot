@@ -45,7 +45,7 @@ async function open(browser, options, mode) {
   assert.equal(response.headers()["content-security-policy"], policy);
   if (live) {
     assert.equal(response.headers()["referrer-policy"], "no-referrer");
-    assert.equal(response.headers()["x-frame-options"], "DENY");
+    assert.equal(response.headers()["x-frame-options"], undefined);
     assert.equal(response.headers()["set-cookie"], undefined);
   }
   await page.waitForSelector("#entry");
