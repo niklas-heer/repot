@@ -58,7 +58,14 @@ jobs:
       - name: Install fish
         run: mise install aqua:fish-shell/fish-shell
       - run: mise run ci-native
-      - run: mise run build
+      - name: Build the macOS binary
+        if: runner.os == 'macOS'
+        run: mise run build
+      - name: Build the Linux binary for older systems
+        if: runner.os == 'Linux'
+        run: |
+          sh scripts/build-linux.sh "$RELEASE_TARGET"
+          install -D "target/$RELEASE_TARGET/release/repot" target/release/repot
       - name: Verify tag and create native archive
         shell: bash
         run: |
@@ -70,6 +77,9 @@ jobs:
           fi
           mise exec -- sh scripts/package.sh "$version" "$RELEASE_TARGET"
           sh scripts/smoke-archive.sh "$version" "$RELEASE_TARGET" dist
+      - name: Run the binary on Debian 12
+        if: runner.os == 'Linux'
+        run: docker run --rm --network none -v "$PWD/target/release/repot:/repot:ro" debian:12-slim /repot --version
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: repot-${{ matrix.target }}

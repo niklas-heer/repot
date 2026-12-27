@@ -78,7 +78,8 @@ Download your platform's archive and `SHA256SUMS` from the
 | Linux ARM64 | `aarch64-unknown-linux-gnu` |
 | Linux Intel/AMD | `x86_64-unknown-linux-gnu` |
 
-Archives are named `repot-0.4.6-TARGET.tar.gz`. Linux archives target glibc.
+Archives are named `repot-0.4.6-TARGET.tar.gz`. Linux archives need glibc
+2.28 or newer, for example Debian 10, Ubuntu 20.04 or RHEL 8.
 Verify before extracting. For example, on an Apple Silicon Mac:
 
 ```sh
